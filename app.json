@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "yapay-zeka-mahkemesi",
+    "name": "Yapay Zeka Mahkemesi",
     "slug": "yapay-zeka-mahkemesi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "yapayzekamahkemesi",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon"
     },
