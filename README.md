@@ -7,7 +7,7 @@ ve kullanıcının sonuca bahis yaptığı mobil oyun prototipi. Fikir doküman�
 
 - Sadece Türkçe, hızlı prototip, maliyet sıfıra yakın.
 - Kapsam dar: giriş (auth) yok, arşiv ve puan telefonda yerel saklanır.
-- Tek model sağlayıcı (Faz 2'de seçilecek). Geliştirme mock modunda, API çağrısı olmadan yapılır.
+- Tek model sağlayıcı: Google Gemini (ücretsiz katman). Sağlayıcı `src/court/provider.ts` üzerinden değiştirilebilir.
 - Expo (React Native, expo-router) + Supabase (yalnızca Edge Function ve "günün davası" tablosu).
 
 ## Plan
