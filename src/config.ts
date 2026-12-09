@@ -4,5 +4,5 @@
  *
  * SUPABASE_URL boş bırakılırsa uygulama sahte (mock) duruşmayla çalışır.
  */
-export const SUPABASE_URL = '';
-export const SUPABASE_PUBLISHABLE_KEY = '';
+export const SUPABASE_URL = 'https://vboajedqnflmthwccjmn.supabase.co';
+export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_wW7kvd51KqoLGIRlOXVUPw_czue5cSp';
