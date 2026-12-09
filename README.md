@@ -16,8 +16,8 @@ ve kullanıcının sonuca bahis yaptığı mobil oyun prototipi. Fikir doküman�
 |---|---|---|
 | 0 | Proje iskeleti | ✅ |
 | 1 | Duruşma motoru (durum makinesi), mock akış, sohbet balonları, daktilo efekti | ✅ |
-| 2 | Supabase Edge Function, rol promptları, streaming, hakimin kararı (`KARAR:` satırı) | ⏳ kod hazır, yayına alınacak |
-| 3 | Karar ekranı, bahis sonucu, puan | |
+| 2 | Supabase Edge Function, rol promptları, streaming, hakimin kararı (`KARAR:` satırı) | ✅ |
+| 3 | Karar ekranı, bahis sonucu, puan | ⏳ |
 | 4 | Giriş ekranı, yerel arşiv, günün davası | |
 | 5 | Cilalama: tokmak animasyonu, titreşim, hata/red durumları | |
 
