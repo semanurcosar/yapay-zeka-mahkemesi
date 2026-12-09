@@ -1,4 +1,4 @@
-import type { CourtProvider, Side, SpeechRequest } from './types';
+import type { CourtProvider, Side } from './types';
 
 /**
  * Sahte sağlayıcı: hazır metinleri gerçek bir model akışı gibi parça parça gönderir.
@@ -39,13 +39,23 @@ function pick<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-function buildText(request: SpeechRequest): string {
-  if (request.speaker === 'hakim') {
-    return VERDICTS[Math.random() < 0.5 ? 'iddia' : 'savunma'];
-  }
-  const rounds = LINES[request.speaker];
-  const options = rounds[Math.min(request.round, rounds.length) - 1];
-  return pick(options).replaceAll('{claim}', request.claim);
+/** Gerçek modelin yazacağı biçimde (bkz. script.ts) tüm duruşmayı üretir. */
+function buildScript(claim: string): string {
+  const speech = (side: 'iddia' | 'savunma', round: number) =>
+    pick(LINES[side][round - 1]).replaceAll('{claim}', claim);
+  const winner: Side = Math.random() < 0.5 ? 'iddia' : 'savunma';
+  return [
+    '###IDDIA',
+    speech('iddia', 1),
+    '###SAVUNMA',
+    speech('savunma', 1),
+    '###IDDIA',
+    speech('iddia', 2),
+    '###SAVUNMA',
+    speech('savunma', 2),
+    '###HAKIM',
+    VERDICTS[winner],
+  ].join('\n');
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -60,8 +70,8 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export const mockProvider: CourtProvider = {
-  async streamSpeech(request, onDelta, signal) {
-    const text = buildText(request);
+  async streamTrial(claim, onDelta, signal) {
+    const text = buildScript(claim);
     // Gerçek modelde de ilk kelime gelene kadar kısa bir bekleme olur.
     await sleep(600 + Math.random() * 600, signal);
     let i = 0;
@@ -69,7 +79,7 @@ export const mockProvider: CourtProvider = {
       const size = 2 + Math.floor(Math.random() * 5);
       onDelta(text.slice(i, i + size));
       i += size;
-      await sleep(20 + Math.random() * 40, signal);
+      await sleep(10 + Math.random() * 20, signal);
     }
   },
 };

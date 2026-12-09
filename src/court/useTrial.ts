@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState } from 'react';
 
-import { parseVerdict, visibleText } from './verdict';
-import type { CourtProvider, HistoryEntry, Side, Speaker, TrialItem } from './types';
+import { parseScript, parseVerdict, visibleText } from './script';
+import { TrialError, type CourtProvider, type Side, type Speaker, type TrialItem } from './types';
 
 /** Sabit duruşma sırası: 2 tur karşılıklı konuşma, sonra karar. */
 export const TOTAL_ROUNDS = 2;
@@ -20,12 +20,12 @@ const PAUSE_BETWEEN_SPEECHES_MS = 700;
 const PAUSE_AFTER_NOTICE_MS = 1100;
 
 export type TrialState = {
-  status: 'running' | 'finished' | 'error';
+  status: 'running' | 'finished' | 'rejected' | 'error';
   round: number;
-  /** Şu an konuşan taraf; "yazıyor…" göstergesi için. */
-  speaking: Speaker | null;
   items: TrialItem[];
   winner: Side | null;
+  /** Red gerekçesi ya da hata mesajı. */
+  message: string | null;
 };
 
 type Action =
@@ -35,14 +35,14 @@ type Action =
   | { type: 'speechEnd' }
   | { type: 'notice'; text: string }
   | { type: 'finish'; winner: Side }
-  | { type: 'error' };
+  | { type: 'stop'; status: 'rejected' | 'error'; message: string };
 
 const initialState: TrialState = {
   status: 'running',
   round: 1,
-  speaking: null,
   items: [],
   winner: null,
+  message: null,
 };
 
 let nextId = 1;
@@ -55,7 +55,6 @@ function reducer(state: TrialState, action: Action): TrialState {
       return {
         ...state,
         round: action.round,
-        speaking: action.speaker,
         items: [
           ...state.items,
           { kind: 'speech', id: nextId++, speaker: action.speaker, text: '', finished: false },
@@ -67,17 +66,18 @@ function reducer(state: TrialState, action: Action): TrialState {
       const last = items[items.length - 1];
       if (last?.kind !== 'speech') return state;
       items[items.length - 1] =
-        action.type === 'speechText'
-          ? { ...last, text: action.text }
-          : { ...last, finished: true };
-      return { ...state, items, speaking: action.type === 'speechEnd' ? null : state.speaking };
+        action.type === 'speechText' ? { ...last, text: action.text } : { ...last, finished: true };
+      return { ...state, items };
     }
     case 'notice':
       return { ...state, items: [...state.items, { kind: 'notice', id: nextId++, text: action.text }] };
     case 'finish':
-      return { ...state, status: 'finished', speaking: null, winner: action.winner };
-    case 'error':
-      return { ...state, status: 'error', speaking: null };
+      return { ...state, status: 'finished', winner: action.winner };
+    case 'stop': {
+      // Yarım kalmış "yazıyor…" balonunu kaldır.
+      const items = state.items.filter((item) => item.kind !== 'speech' || item.text.length > 0);
+      return { ...state, items, status: action.status, message: action.message };
+    }
   }
 }
 
@@ -92,10 +92,12 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+class Rejected extends Error {}
+
 /**
  * Duruşmayı yöneten durum makinesi.
- * Model akışı (buffer) ile ekrandaki daktilo (shown) ayrı ilerler:
- * model hızlıysa metin tamponda bekler, ekran okuma hızında akar.
+ * Model tüm duruşmayı tek akışta yazar (raw). Ekran ise konuşmaları sırayla,
+ * okuma hızında (daktilo) gösterir: model hızlıysa metin tamponda bekler.
  */
 export function useTrial(claim: string, provider: CourtProvider) {
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -106,43 +108,56 @@ export function useTrial(claim: string, provider: CourtProvider) {
     const { signal } = controller;
     dispatch({ type: 'reset' });
 
-    async function speak(step: Step, history: HistoryEntry[]): Promise<string> {
-      let buffer = '';
-      let streamDone = false;
+    let raw = '';
+    let streamDone = false;
+    let streamError: unknown = null;
+
+    provider
+      .streamTrial(claim, (delta) => {
+        raw += delta;
+      }, signal)
+      .catch((error) => {
+        streamError = error;
+      })
+      .finally(() => {
+        streamDone = true;
+      });
+
+    /** i. konuşmayı akıştan okuyup daktilo hızında ekrana yazar; ham metnini döndürür. */
+    async function reveal(index: number): Promise<string> {
       let shown = 0;
-
-      const streaming = provider
-        .streamSpeech({ speaker: step.speaker, claim, round: step.round, history }, (delta) => {
-          buffer += delta;
-        }, signal)
-        .finally(() => {
-          streamDone = true;
-        });
-      streaming.catch(() => {}); // Hata aşağıda "await streaming" ile ele alınır.
-
-      while (!(streamDone && shown >= visibleText(buffer).length)) {
-        const target = visibleText(buffer);
-        if (shown < target.length) {
-          shown += 1;
-          dispatch({ type: 'speechText', text: target.slice(0, shown) });
+      while (true) {
+        if (streamError) throw streamError;
+        const parsed = parseScript(raw);
+        if (parsed.kind === 'rejected') {
+          if (streamDone) throw new Rejected(parsed.reason);
+        } else {
+          const speech = parsed.speeches[index];
+          const complete = parsed.speeches.length > index + 1 || streamDone;
+          const target = speech ? visibleText(speech.raw) : '';
+          if (shown < target.length) {
+            shown += 1;
+            dispatch({ type: 'speechText', text: target.slice(0, shown) });
+          } else if (complete) {
+            if (!speech || target.length === 0) {
+              throw new TrialError('Model duruşmayı eksik yazdı. Tekrar dene.');
+            }
+            return speech.raw;
+          }
         }
         await sleep(TICK_MS, signal);
       }
-      await streaming;
-      return buffer;
     }
 
     async function run() {
-      const history: HistoryEntry[] = [];
-      for (const step of STEPS) {
+      for (const [index, step] of STEPS.entries()) {
         dispatch({ type: 'speechStart', speaker: step.speaker, round: step.round });
-        const raw = await speak(step, history);
+        const speechRaw = await reveal(index);
         dispatch({ type: 'speechEnd' });
-        history.push({ speaker: step.speaker, text: visibleText(raw) });
 
         if (step.speaker === 'hakim') {
-          const winner = parseVerdict(raw);
-          if (!winner) throw new Error('Hakimin kararı okunamadı');
+          const winner = parseVerdict(speechRaw);
+          if (!winner) throw new TrialError('Hakimin kararı okunamadı. Tekrar dene.');
           dispatch({ type: 'finish', winner });
           return;
         }
@@ -155,10 +170,21 @@ export function useTrial(claim: string, provider: CourtProvider) {
     }
 
     run().catch((error) => {
-      if (!signal.aborted) {
-        console.warn('Duruşma hatası:', error);
-        dispatch({ type: 'error' });
+      if (signal.aborted) return;
+      if (error instanceof Rejected) {
+        dispatch({
+          type: 'stop',
+          status: 'rejected',
+          message: error.message || 'Mahkeme bu davayı görmeyi reddetti.',
+        });
+        return;
       }
+      console.warn('Duruşma hatası:', error);
+      dispatch({
+        type: 'stop',
+        status: 'error',
+        message: error instanceof TrialError ? error.message : 'Beklenmeyen bir hata oluştu.',
+      });
     });
 
     return () => controller.abort();

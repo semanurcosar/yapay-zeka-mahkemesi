@@ -16,10 +16,20 @@ ve kullanıcının sonuca bahis yaptığı mobil oyun prototipi. Fikir doküman�
 |---|---|---|
 | 0 | Proje iskeleti | ✅ |
 | 1 | Duruşma motoru (durum makinesi), mock akış, sohbet balonları, daktilo efekti | ✅ |
-| 2 | Supabase Edge Function, rol promptları, streaming, hakimin kararı (`KARAR:` satırı) | ⏳ |
+| 2 | Supabase Edge Function, rol promptları, streaming, hakimin kararı (`KARAR:` satırı) | ⏳ kod hazır, yayına alınacak |
 | 3 | Karar ekranı, bahis sonucu, puan | |
 | 4 | Giriş ekranı, yerel arşiv, günün davası | |
 | 5 | Cilalama: tokmak animasyonu, titreşim, hata/red durumları | |
+
+## Faz 2 notları
+
+- Duruşmanın tamamı **tek bir model çağrısında** yazılır; bölümler `###IDDIA`, `###SAVUNMA`,
+  `###HAKIM` satırlarıyla ayrılır, hakim en sonda `KARAR: IDDIA|SAVUNMA` yazar. Böylece ücretsiz
+  katmanın günlük istek limiti dava başına yalnızca 1 istek harcar. Uygunsuz iddialarda model `###RED` yazar.
+- Sunucu kodu: `supabase/functions/durusma/index.ts` (import yok, panele yapıştırılabilir).
+- Supabase secret'ları: `GEMINI_API_KEY` (zorunlu), `GEMINI_MODEL` (isteğe bağlı, varsayılan
+  `gemini-3.5-flash-lite`).
+- `src/config.ts` içindeki Supabase adresi boşsa uygulama mock modunda çalışır.
 
 ## Çalıştırma
 

@@ -21,7 +21,11 @@ export default function TrialScreen() {
   const roundLabel =
     state.status === 'finished'
       ? 'Karar verildi'
-      : state.round > TOTAL_ROUNDS
+      : state.status === 'rejected'
+        ? 'Dava reddedildi'
+        : state.status === 'error'
+          ? 'Duruşma kesildi'
+          : state.round > TOTAL_ROUNDS
         ? 'Karar aşaması'
         : `Tur ${state.round}/${TOTAL_ROUNDS}`;
 
@@ -61,9 +65,20 @@ export default function TrialScreen() {
           <ResultCard winner={state.winner} bet={bet} />
         )}
 
+        {state.status === 'rejected' && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>🔨 Dava reddedildi</Text>
+            <Text style={styles.cardMessage}>{state.message}</Text>
+            <Pressable style={styles.button} onPress={() => router.back()}>
+              <Text style={styles.buttonText}>Başka bir dava aç</Text>
+            </Pressable>
+          </View>
+        )}
+
         {state.status === 'error' && (
           <View style={styles.card}>
-            <Text style={styles.errorText}>Duruşma yarıda kesildi. Bir sorun oluştu.</Text>
+            <Text style={styles.errorText}>Duruşma yarıda kesildi.</Text>
+            <Text style={styles.cardMessage}>{state.message}</Text>
             <Pressable style={styles.button} onPress={retry}>
               <Text style={styles.buttonText}>Duruşmayı yeniden başlat</Text>
             </Pressable>
@@ -115,7 +130,8 @@ const styles = StyleSheet.create({
   },
   cardTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   cardResult: { fontSize: 16, fontWeight: '700' },
-  errorText: { color: colors.danger, fontSize: 15, textAlign: 'center' },
+  errorText: { color: colors.danger, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  cardMessage: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   button: {
     marginTop: 6,
     backgroundColor: colors.gold,

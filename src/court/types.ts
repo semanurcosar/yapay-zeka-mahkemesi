@@ -10,28 +10,20 @@ export const SPEAKER_NAMES: Record<Speaker, string> = {
   hakim: 'Hakim',
 };
 
-/** Önceki konuşmalar; model bir sonraki konuşmayı bunlara bakarak yazar. */
-export type HistoryEntry = { speaker: Speaker; text: string };
-
-export type SpeechRequest = {
-  speaker: Speaker;
-  claim: string;
-  round: number;
-  history: HistoryEntry[];
-};
-
 /**
- * Model sağlayıcı arayüzü. Faz 1'de sahte (mock), Faz 2'de gerçek model.
+ * Model sağlayıcı arayüzü: sahte (mock) ya da gerçek model (Supabase + Gemini).
  * Ekran kodu hangisinin kullanıldığını bilmez.
  */
 export interface CourtProvider {
-  /** Konuşmayı parça parça (streaming) üretir; her parçayı onDelta'ya verir. */
-  streamSpeech(
-    request: SpeechRequest,
-    onDelta: (text: string) => void,
-    signal: AbortSignal,
-  ): Promise<void>;
+  /**
+   * Tüm duruşmayı TEK istekte, parça parça (streaming) üretir; her parçayı onDelta'ya verir.
+   * Metnin biçimi için bkz. script.ts.
+   */
+  streamTrial(claim: string, onDelta: (text: string) => void, signal: AbortSignal): Promise<void>;
 }
+
+/** Kullanıcıya olduğu gibi gösterilebilecek hata mesajı taşır. */
+export class TrialError extends Error {}
 
 /** Ekranda listelenen öğeler: konuşma balonu veya tokmak duyurusu. */
 export type TrialItem =
